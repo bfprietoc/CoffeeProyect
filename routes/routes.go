@@ -72,4 +72,6 @@ func Register(
 	mux.Handle("PATCH /admin/coffees/{id}/stock", requireAdmin(http.HandlerFunc(d.Admin.AdjustStock)))
 	mux.Handle("GET /admin/orders", requireAdmin(http.HandlerFunc(d.Admin.ListOrders)))
 	mux.Handle("PATCH /admin/orders/{id}/status", requireAdmin(http.HandlerFunc(d.Admin.UpdateOrderStatus)))
+	mux.Handle("POST /admin/orders/{id}/mark-paid", requireAdmin(http.HandlerFunc(d.Admin.MarkPaid)))
+	mux.Handle("POST /admin/orders/{id}/cancel", requireAdmin(http.HandlerFunc(d.Admin.CancelOrder)))
 }

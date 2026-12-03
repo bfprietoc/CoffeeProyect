@@ -1,6 +1,9 @@
 package store
 
-import "coffeeproyect/internal/domain"
+import (
+	"coffeeproyect/internal/domain"
+	"time"
+)
 
 type OrderStore interface {
 	// Create atomically deducts stock for each item and inserts the order.
@@ -17,6 +20,14 @@ type OrderStore interface {
 	// Returns ErrNotFound if order doesn't exist or doesn't belong to userID.
 	// Returns ErrOrderNotCancellable if the current status disallows it.
 	Cancel(orderID, userID string) (domain.Order, error)
+
+	// CancelAnyone is the admin/sweeper variant of Cancel: same atomic
+	// stock restore, but does not require ownership.
+	CancelAnyone(orderID string) (domain.Order, error)
+
+	// ListUnpaidOlderThan returns confirmed orders still pending payment
+	// whose created_at is older than cutoff.
+	ListUnpaidOlderThan(cutoff time.Time) ([]domain.Order, error)
 
 	// UpdateStatus is for admin use. trackingNumber may be nil.
 	UpdateStatus(id string, status domain.OrderStatus, trackingNumber *string) (domain.Order, error)

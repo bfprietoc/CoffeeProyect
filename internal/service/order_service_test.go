@@ -132,3 +132,82 @@ func TestOrderService_UpdateStatus_processingRequiresPayment(t *testing.T) {
 		}
 	})
 }
+
+func TestOrderService_MarkPaid_success(t *testing.T) {
+	svc, _, orderID := setupOrderService()
+
+	o, err := svc.MarkPaid(orderID)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if o.PaymentStatus != domain.PaymentStatusPaid {
+		t.Errorf("expected paid, got %s", o.PaymentStatus)
+	}
+	if o.PaidAt == nil {
+		t.Error("expected PaidAt set")
+	}
+	if o.PaymentProvider == nil || *o.PaymentProvider != "manual" {
+		t.Errorf("expected provider=manual, got %v", o.PaymentProvider)
+	}
+	if o.Status != domain.OrderStatusConfirmed {
+		t.Errorf("MarkPaid must not change status, got %s", o.Status)
+	}
+}
+
+func TestOrderService_MarkPaid_alreadyPaid(t *testing.T) {
+	svc, _, orderID := setupOrderService()
+
+	if _, err := svc.MarkPaid(orderID); err != nil {
+		t.Fatalf("first mark paid: %v", err)
+	}
+	_, err := svc.MarkPaid(orderID)
+	if !errors.Is(err, domain.ErrPaymentAlreadyPaid) {
+		t.Errorf("expected ErrPaymentAlreadyPaid, got %v", err)
+	}
+}
+
+func TestOrderService_MarkPaid_cancelled(t *testing.T) {
+	svc, orderStore, orderID := setupOrderService()
+	if _, err := svc.MarkPaid(orderID); err != nil {
+		t.Fatalf("first mark paid: %v", err)
+	}
+	// cancel the order after it's paid
+	if _, err := orderStore.Cancel(orderID, testUserID); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	_, err := svc.MarkPaid(orderID)
+	if !errors.Is(err, domain.ErrPaymentUnavailable) {
+		t.Errorf("expected ErrPaymentUnavailable, got %v", err)
+	}
+}
+
+func TestOrderService_MarkPaid_notFound(t *testing.T) {
+	svc, _, _ := setupOrderService()
+	_, err := svc.MarkPaid("does-not-exist")
+	if !errors.Is(err, domain.ErrNotFound) {
+		t.Errorf("expected ErrNotFound, got %v", err)
+	}
+}
+
+func TestOrderService_CancelAdmin_success(t *testing.T) {
+	svc, _, orderID := setupOrderService()
+
+	o, err := svc.CancelAdmin(orderID)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if o.Status != domain.OrderStatusCancelled {
+		t.Errorf("expected cancelled, got %s", o.Status)
+	}
+}
+
+func TestOrderService_CancelAdmin_notCancellable(t *testing.T) {
+	svc, orderStore, orderID := setupOrderService()
+	if _, err := orderStore.UpdateStatus(orderID, domain.OrderStatusDelivered, nil); err != nil {
+		t.Fatalf("deliver: %v", err)
+	}
+	_, err := svc.CancelAdmin(orderID)
+	if !errors.Is(err, domain.ErrOrderNotCancellable) {
+		t.Errorf("expected ErrOrderNotCancellable, got %v", err)
+	}
+}

@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 )
 
 type OrderStore struct {
@@ -190,6 +191,88 @@ func (s *OrderStore) Cancel(orderID, userID string) (domain.Order, error) {
 	}
 	o.Items = toRestore
 	return o, tx.Commit()
+}
+
+// CancelAnyone atomically restores stock and marks the order cancelled,
+// without the ownership check. For admin use and the auto-cancel sweeper.
+func (s *OrderStore) CancelAnyone(orderID string) (domain.Order, error) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return domain.Order{}, fmt.Errorf("begin tx: %w", err)
+	}
+	defer tx.Rollback()
+
+	var status string
+	err = tx.QueryRow(
+		`SELECT status FROM orders WHERE id = $1 FOR UPDATE`,
+		orderID,
+	).Scan(&status)
+	if errors.Is(err, sql.ErrNoRows) {
+		return domain.Order{}, domain.ErrNotFound
+	}
+	if isInvalidUUID(err) {
+		return domain.Order{}, domain.ErrNotFound
+	}
+	if err != nil {
+		return domain.Order{}, fmt.Errorf("lock order: %w", err)
+	}
+	if !domain.OrderStatus(status).IsCancellable() {
+		return domain.Order{}, domain.ErrOrderNotCancellable
+	}
+
+	rows, err := tx.Query(
+		`SELECT coffee_id, coffee_name, quantity, unit_price_cents
+		 FROM order_items WHERE order_id = $1`, orderID)
+	if err != nil {
+		return domain.Order{}, fmt.Errorf("list items: %w", err)
+	}
+	var toRestore []domain.OrderItem
+	for rows.Next() {
+		var it domain.OrderItem
+		if err := rows.Scan(&it.CoffeeID, &it.CoffeeName, &it.Quantity, &it.UnitPriceCents); err != nil {
+			rows.Close()
+			return domain.Order{}, err
+		}
+		it.SubtotalCents = it.Quantity * it.UnitPriceCents
+		toRestore = append(toRestore, it)
+	}
+	if err := rows.Err(); err != nil {
+		rows.Close()
+		return domain.Order{}, err
+	}
+	rows.Close()
+
+	for _, it := range toRestore {
+		if _, err := tx.Exec(
+			`UPDATE coffees SET stock_bags = stock_bags + $1 WHERE id = $2`, it.Quantity, it.CoffeeID,
+		); err != nil {
+			return domain.Order{}, fmt.Errorf("restore stock: %w", err)
+		}
+	}
+
+	var o domain.Order
+	err = tx.QueryRow(
+		`UPDATE orders SET status = 'cancelled' WHERE id = $1
+		 RETURNING id, user_id, status, total_cents, currency, created_at, updated_at,
+		           payment_status, payment_provider, payment_reference,
+		           payment_transaction_id, paid_at`,
+		orderID,
+	).Scan(&o.ID, &o.UserID, &o.Status, &o.TotalCents, &o.Currency, &o.CreatedAt, &o.UpdatedAt,
+		&o.PaymentStatus, &o.PaymentProvider, &o.PaymentReference,
+		&o.PaymentTransactionID, &o.PaidAt)
+	if err != nil {
+		return domain.Order{}, fmt.Errorf("cancel order: %w", err)
+	}
+	o.Items = toRestore
+	return o, tx.Commit()
+}
+
+// ListUnpaidOlderThan returns confirmed orders still pending payment
+// whose created_at is older than cutoff.
+func (s *OrderStore) ListUnpaidOlderThan(cutoff time.Time) ([]domain.Order, error) {
+	return s.scanOrders(
+		`WHERE o.status = 'confirmed' AND o.payment_status = 'pending' AND o.created_at < $1
+		 ORDER BY o.created_at ASC`, cutoff)
 }
 
 func (s *OrderStore) UpdateStatus(id string, status domain.OrderStatus, trackingNumber *string) (domain.Order, error) {
