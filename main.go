@@ -14,6 +14,7 @@ import (
 	pgstore "coffeeproyect/internal/store/postgres"
 	redistore "coffeeproyect/internal/store/redis"
 	"coffeeproyect/routes"
+	"context"
 	"log"
 	"net/http"
 	"os"
@@ -48,6 +49,16 @@ func main() {
 	googleClientID := os.Getenv("GOOGLE_CLIENT_ID")
 	if googleClientID == "" {
 		log.Println("WARNING: GOOGLE_CLIENT_ID not set — Google login is disabled")
+	}
+
+	// auto-cancel of stale unpaid orders (payment is manual — see MANUAL_PAYMENTS_PLAN)
+	holdMinutes := 120
+	if v := os.Getenv("ORDER_HOLD_MINUTES"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			holdMinutes = n
+		} else {
+			log.Printf("WARNING: ORDER_HOLD_MINUTES=%q invalid — using default 120", v)
+		}
 	}
 
 	rc := buildRedisClient()
@@ -168,6 +179,15 @@ func main() {
 		Addr:              ":" + port,
 		Handler:           middleware.CORS(middleware.Logger(mux)),
 		ReadHeaderTimeout: time.Duration(readHeaderTimeoutMs) * time.Millisecond,
+	}
+
+	// background sweeper: cancels unpaid orders after the hold TTL (0 = disabled)
+	if holdMinutes > 0 {
+		sweeper := service.NewOrderSweeper(orderStore, orderService, time.Minute*time.Duration(holdMinutes), 5*time.Minute)
+		go sweeper.Run(context.Background())
+		log.Printf("order hold sweeper enabled — TTL %d min", holdMinutes)
+	} else {
+		log.Println("order hold sweeper disabled (ORDER_HOLD_MINUTES=0)")
 	}
 
 	log.Printf("listening on %s", server.Addr)
