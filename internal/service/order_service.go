@@ -4,6 +4,7 @@ import (
 	"coffeeproyect/internal/domain"
 	"coffeeproyect/internal/event"
 	"coffeeproyect/internal/store"
+	"time"
 )
 
 type OrderService struct {
@@ -92,4 +93,59 @@ func (s *OrderService) Cancel(orderID, userID string) (domain.Order, error) {
 	}
 
 	return order, nil
+}
+
+// CancelAdmin cancels an order without the ownership check (admin panel or
+// the auto-cancel sweeper). Mirrors Cancel: stock is restored atomically.
+func (s *OrderService) CancelAdmin(orderID string) (domain.Order, error) {
+	order, err := s.orderStore.CancelAnyone(orderID)
+	if err != nil {
+		return domain.Order{}, err
+	}
+
+	// invalidate catalog cache: stock was restored for the order's coffees
+	if s.coffeeSvc != nil {
+		for _, it := range order.Items {
+			s.coffeeSvc.InvalidateProduct(it.CoffeeID)
+		}
+	}
+
+	if s.publisher != nil {
+		_ = s.publisher.Publish(event.TopicOrderCancelled, event.OrderPayload{
+			OrderID: order.ID,
+			UserID:  order.UserID,
+		})
+	}
+
+	return order, nil
+}
+
+// MarkPaid marks an order as paid manually (admin panel). The payment
+// provider is recorded as "manual" so the ledger stays traceable. The
+// order's status is untouched — the admin advances it explicitly.
+func (s *OrderService) MarkPaid(orderID string) (domain.Order, error) {
+	order, err := s.orderStore.GetByID(orderID)
+	if err != nil {
+		return domain.Order{}, err
+	}
+	if order.Status == domain.OrderStatusCancelled {
+		return domain.Order{}, domain.ErrPaymentUnavailable
+	}
+	if order.PaymentStatus == domain.PaymentStatusPaid {
+		return domain.Order{}, domain.ErrPaymentAlreadyPaid
+	}
+
+	paidAt := time.Now().UTC()
+	provider := "manual"
+	updated, err := s.orderStore.UpdatePayment(orderID, domain.PaymentPatch{
+		SetStatus: true,
+		Status:    domain.PaymentStatusPaid,
+		SetPaidAt: true,
+		PaidAt:    &paidAt,
+		Provider:  &provider,
+	})
+	if err != nil {
+		return domain.Order{}, err
+	}
+	return updated, nil
 }

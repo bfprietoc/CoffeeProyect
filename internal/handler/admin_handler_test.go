@@ -35,6 +35,8 @@ func newAdminMux() (*http.ServeMux, *memstore.OrderStore) {
 	mux.Handle("PATCH /admin/coffees/{id}/stock", requireAdmin(http.HandlerFunc(adminH.AdjustStock)))
 	mux.Handle("GET /admin/orders", requireAdmin(http.HandlerFunc(adminH.ListOrders)))
 	mux.Handle("PATCH /admin/orders/{id}/status", requireAdmin(http.HandlerFunc(adminH.UpdateOrderStatus)))
+	mux.Handle("POST /admin/orders/{id}/mark-paid", requireAdmin(http.HandlerFunc(adminH.MarkPaid)))
+	mux.Handle("POST /admin/orders/{id}/cancel", requireAdmin(http.HandlerFunc(adminH.CancelOrder)))
 	return mux, orderStore
 }
 
@@ -222,5 +224,122 @@ func TestAdmin_DeleteCoffee_notFound(t *testing.T) {
 	rec := adminReq(mux, http.MethodDelete, "/admin/coffees/non-existent", nil, testAdminKey)
 	if rec.Code != http.StatusNotFound {
 		t.Errorf("expected 404, got %d", rec.Code)
+	}
+}
+
+func TestAdmin_MarkPaid_success(t *testing.T) {
+	mux, orderStore := newAdminMux()
+	o, _ := orderStore.Create(domain.Order{
+		UserID: "u1", Status: domain.OrderStatusConfirmed, TotalCents: 1000, Currency: "COP",
+		ShippingStreet: "St", ShippingCity: "City", ShippingDept: "Dept", ShippingCountry: "CO",
+		Items: []domain.OrderItem{{CoffeeID: testCoffeeID, CoffeeName: "Café", Quantity: 1, UnitPriceCents: 1000}},
+	})
+
+	rec := adminReq(mux, http.MethodPost, "/admin/orders/"+o.ID+"/mark-paid", nil, testAdminKey)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d — %s", rec.Code, rec.Body)
+	}
+	var body map[string]any
+	json.NewDecoder(rec.Body).Decode(&body)
+	if body["payment_status"] != "paid" {
+		t.Errorf("expected payment_status=paid, got %v", body["payment_status"])
+	}
+	if body["payment_provider"] != "manual" {
+		t.Errorf("expected payment_provider=manual, got %v", body["payment_provider"])
+	}
+}
+
+func TestAdmin_MarkPaid_alreadyPaid(t *testing.T) {
+	mux, orderStore := newAdminMux()
+	o, _ := orderStore.Create(domain.Order{
+		UserID: "u1", Status: domain.OrderStatusConfirmed, TotalCents: 1000, Currency: "COP",
+		ShippingStreet: "St", ShippingCity: "City", ShippingDept: "Dept", ShippingCountry: "CO",
+		Items: []domain.OrderItem{{CoffeeID: testCoffeeID, CoffeeName: "Café", Quantity: 1, UnitPriceCents: 1000}},
+	})
+	// mark paid twice: second must 409
+	adminReq(mux, http.MethodPost, "/admin/orders/"+o.ID+"/mark-paid", nil, testAdminKey)
+	rec := adminReq(mux, http.MethodPost, "/admin/orders/"+o.ID+"/mark-paid", nil, testAdminKey)
+	if rec.Code != http.StatusConflict {
+		t.Errorf("expected 409, got %d", rec.Code)
+	}
+}
+
+func TestAdmin_MarkPaid_cancelled(t *testing.T) {
+	mux, orderStore := newAdminMux()
+	o, _ := orderStore.Create(domain.Order{
+		UserID: "u1", Status: domain.OrderStatusConfirmed, TotalCents: 1000, Currency: "COP",
+		ShippingStreet: "St", ShippingCity: "City", ShippingDept: "Dept", ShippingCountry: "CO",
+		Items: []domain.OrderItem{{CoffeeID: testCoffeeID, CoffeeName: "Café", Quantity: 1, UnitPriceCents: 1000}},
+	})
+	if _, err := orderStore.Cancel(o.ID, "u1"); err != nil {
+		t.Fatalf("cancel: %v", err)
+	}
+	rec := adminReq(mux, http.MethodPost, "/admin/orders/"+o.ID+"/mark-paid", nil, testAdminKey)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expected 422, got %d", rec.Code)
+	}
+}
+
+func TestAdmin_MarkPaid_notFound(t *testing.T) {
+	mux, _ := newAdminMux()
+	rec := adminReq(mux, http.MethodPost, "/admin/orders/does-not-exist/mark-paid", nil, testAdminKey)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("expected 404, got %d", rec.Code)
+	}
+}
+
+func TestAdmin_CancelOrder_success(t *testing.T) {
+	mux, orderStore := newAdminMux()
+	o, _ := orderStore.Create(domain.Order{
+		UserID: "u1", Status: domain.OrderStatusConfirmed, TotalCents: 1000, Currency: "COP",
+		ShippingStreet: "St", ShippingCity: "City", ShippingDept: "Dept", ShippingCountry: "CO",
+		Items: []domain.OrderItem{{CoffeeID: testCoffeeID, CoffeeName: "Café", Quantity: 1, UnitPriceCents: 1000}},
+	})
+
+	rec := adminReq(mux, http.MethodPost, "/admin/orders/"+o.ID+"/cancel", nil, testAdminKey)
+	if rec.Code != http.StatusOK {
+		t.Fatalf("expected 200, got %d — %s", rec.Code, rec.Body)
+	}
+	var body map[string]any
+	json.NewDecoder(rec.Body).Decode(&body)
+	if body["status"] != "cancelled" {
+		t.Errorf("expected status=cancelled, got %v", body["status"])
+	}
+}
+
+func TestAdmin_CancelOrder_notCancellable(t *testing.T) {
+	mux, orderStore := newAdminMux()
+	o, _ := orderStore.Create(domain.Order{
+		UserID: "u1", Status: domain.OrderStatusConfirmed, TotalCents: 1000, Currency: "COP",
+		ShippingStreet: "St", ShippingCity: "City", ShippingDept: "Dept", ShippingCountry: "CO",
+		Items: []domain.OrderItem{{CoffeeID: testCoffeeID, CoffeeName: "Café", Quantity: 1, UnitPriceCents: 1000}},
+	})
+	if _, err := orderStore.UpdateStatus(o.ID, domain.OrderStatusDelivered, nil); err != nil {
+		t.Fatalf("deliver: %v", err)
+	}
+	rec := adminReq(mux, http.MethodPost, "/admin/orders/"+o.ID+"/cancel", nil, testAdminKey)
+	if rec.Code != http.StatusUnprocessableEntity {
+		t.Errorf("expected 422, got %d", rec.Code)
+	}
+}
+
+func TestAdmin_CancelOrder_notFound(t *testing.T) {
+	mux, _ := newAdminMux()
+	rec := adminReq(mux, http.MethodPost, "/admin/orders/does-not-exist/cancel", nil, testAdminKey)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("expected 404, got %d", rec.Code)
+	}
+}
+
+func TestAdmin_MarkPaid_requiresApiKey(t *testing.T) {
+	mux, orderStore := newAdminMux()
+	o, _ := orderStore.Create(domain.Order{
+		UserID: "u1", Status: domain.OrderStatusConfirmed, TotalCents: 1000, Currency: "COP",
+		ShippingStreet: "St", ShippingCity: "City", ShippingDept: "Dept", ShippingCountry: "CO",
+		Items: []domain.OrderItem{{CoffeeID: testCoffeeID, CoffeeName: "Café", Quantity: 1, UnitPriceCents: 1000}},
+	})
+	rec := adminReq(mux, http.MethodPost, "/admin/orders/"+o.ID+"/mark-paid", nil, "")
+	if rec.Code != http.StatusUnauthorized {
+		t.Errorf("expected 401, got %d", rec.Code)
 	}
 }
