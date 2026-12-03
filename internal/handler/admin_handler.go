@@ -241,6 +241,54 @@ func (h *AdminHandler) ListOrders(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, orders)
 }
 
+// POST /admin/orders/{id}/mark-paid
+// Admin marks an order as paid manually (payment is collected outside the
+// app, e.g. via Rappi Link PSE). Records payment_provider="manual".
+func (h *AdminHandler) MarkPaid(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	order, err := h.orderSvc.MarkPaid(id)
+	if errors.Is(err, domain.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "order not found", "NOT_FOUND")
+		return
+	}
+	if errors.Is(err, domain.ErrPaymentAlreadyPaid) {
+		writeError(w, http.StatusConflict, "order is already paid", "PAYMENT_ALREADY_PAID")
+		return
+	}
+	if errors.Is(err, domain.ErrPaymentUnavailable) {
+		writeError(w, http.StatusUnprocessableEntity, "order cannot be paid in its current state", "PAYMENT_UNAVAILABLE")
+		return
+	}
+	if err != nil {
+		writeInternalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, order)
+}
+
+// POST /admin/orders/{id}/cancel
+// Admin cancels an order: stock is restored atomically. Works even on paid
+// orders — the refund is handled outside the app by the admin.
+func (h *AdminHandler) CancelOrder(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+
+	order, err := h.orderSvc.CancelAdmin(id)
+	if errors.Is(err, domain.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "order not found", "NOT_FOUND")
+		return
+	}
+	if errors.Is(err, domain.ErrOrderNotCancellable) {
+		writeError(w, http.StatusUnprocessableEntity, "order cannot be cancelled in its current status", "NOT_CANCELLABLE")
+		return
+	}
+	if err != nil {
+		writeInternalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, order)
+}
+
 // PATCH /admin/orders/{id}/status
 func (h *AdminHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")

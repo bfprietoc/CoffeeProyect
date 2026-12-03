@@ -43,7 +43,10 @@ func (s *OrderStore) Create(order domain.Order) (domain.Order, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	now := time.Now().UTC()
 	order.ID = nextOrderID()
+	order.CreatedAt = now
+	order.UpdatedAt = now
 	if order.PaymentStatus == "" {
 		order.PaymentStatus = domain.PaymentStatusPending
 	}
@@ -115,12 +118,50 @@ func (s *OrderStore) Cancel(orderID, userID string) (domain.Order, error) {
 	if !ok || o.UserID != userID {
 		return domain.Order{}, domain.ErrNotFound
 	}
+	return s.cancelLocked(&o, orderID)
+}
+
+// CancelAnyone cancels an order without the user-ownership check (admin).
+func (s *OrderStore) CancelAnyone(orderID string) (domain.Order, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	o, ok := s.orders[orderID]
+	if !ok {
+		return domain.Order{}, domain.ErrNotFound
+	}
+	return s.cancelLocked(&o, orderID)
+}
+
+// cancelLocked mutates the order in place. Callers must hold s.mu.
+func (s *OrderStore) cancelLocked(o *domain.Order, orderID string) (domain.Order, error) {
 	if !o.Status.IsCancellable() {
 		return domain.Order{}, domain.ErrOrderNotCancellable
 	}
 	o.Status = domain.OrderStatusCancelled
-	s.orders[orderID] = o
-	return o, nil
+	s.orders[orderID] = *o
+	return *o, nil
+}
+
+// ListUnpaidOlderThan returns confirmed orders still pending payment
+// whose created_at is older than cutoff.
+func (s *OrderStore) ListUnpaidOlderThan(cutoff time.Time) ([]domain.Order, error) {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	result := make([]domain.Order, 0)
+	for _, o := range s.orders {
+		if o.Status != domain.OrderStatusConfirmed {
+			continue
+		}
+		if o.PaymentStatus != domain.PaymentStatusPending {
+			continue
+		}
+		if o.CreatedAt.Before(cutoff) {
+			result = append(result, o)
+		}
+	}
+	return result, nil
 }
 
 func (s *OrderStore) UpdateStatus(id string, status domain.OrderStatus, trackingNumber *string) (domain.Order, error) {
