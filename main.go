@@ -51,13 +51,23 @@ func main() {
 		log.Println("WARNING: GOOGLE_CLIENT_ID not set — Google login is disabled")
 	}
 
-	// auto-cancel of stale unpaid orders (payment is manual — see MANUAL_PAYMENTS_PLAN)
+	// auto-cancel of stale unpaid orders (payment is manual — see MANUAL_PAYMENTS_PLAN).
+	// Two TTLs by payment channel: Wompi orders pay immediately (short hold);
+	// manual WhatsApp orders get a longer window to coordinate payment.
 	holdMinutes := 120
 	if v := os.Getenv("ORDER_HOLD_MINUTES"); v != "" {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			holdMinutes = n
 		} else {
 			log.Printf("WARNING: ORDER_HOLD_MINUTES=%q invalid — using default 120", v)
+		}
+	}
+	holdManualMinutes := 1440
+	if v := os.Getenv("ORDER_HOLD_MINUTES_MANUAL"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			holdManualMinutes = n
+		} else {
+			log.Printf("WARNING: ORDER_HOLD_MINUTES_MANUAL=%q invalid — using default 1440", v)
 		}
 	}
 
@@ -181,13 +191,16 @@ func main() {
 		ReadHeaderTimeout: time.Duration(readHeaderTimeoutMs) * time.Millisecond,
 	}
 
-	// background sweeper: cancels unpaid orders after the hold TTL (0 = disabled)
-	if holdMinutes > 0 {
-		sweeper := service.NewOrderSweeper(orderStore, orderService, time.Minute*time.Duration(holdMinutes), 5*time.Minute)
+	// background sweeper: cancels unpaid orders after the hold TTL (0 = disabled per channel)
+	if holdMinutes > 0 || holdManualMinutes > 0 {
+		sweeper := service.NewOrderSweeper(orderStore, orderService,
+			time.Minute*time.Duration(holdMinutes),
+			time.Minute*time.Duration(holdManualMinutes),
+			5*time.Minute)
 		go sweeper.Run(context.Background())
-		log.Printf("order hold sweeper enabled — TTL %d min", holdMinutes)
+		log.Printf("order hold sweeper enabled — wompi TTL %d min, manual TTL %d min", holdMinutes, holdManualMinutes)
 	} else {
-		log.Println("order hold sweeper disabled (ORDER_HOLD_MINUTES=0)")
+		log.Println("order hold sweeper disabled (ORDER_HOLD_MINUTES=0 and ORDER_HOLD_MINUTES_MANUAL=0)")
 	}
 
 	log.Printf("listening on %s", server.Addr)

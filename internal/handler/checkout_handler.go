@@ -40,14 +40,25 @@ func (h *CheckoutHandler) PlaceOrder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	var req struct {
-		AddressID string `json:"address_id"`
+		AddressID      string `json:"address_id"`
+		PaymentChannel string `json:"payment_channel"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.AddressID == "" {
 		writeError(w, http.StatusBadRequest, "address_id is required", "BAD_REQUEST")
 		return
 	}
 
-	order, err := h.svc.PlaceOrder(userID, req.AddressID)
+	channel := domain.PaymentChannelDefault
+	if req.PaymentChannel != "" {
+		ch := domain.PaymentChannel(req.PaymentChannel)
+		if !domain.ValidPaymentChannel(ch) {
+			writeError(w, http.StatusBadRequest, "invalid payment_channel", "BAD_REQUEST")
+			return
+		}
+		channel = ch
+	}
+
+	order, err := h.svc.PlaceOrder(userID, req.AddressID, channel)
 	if errors.Is(err, domain.ErrCartEmpty) {
 		writeError(w, http.StatusUnprocessableEntity, "cart is empty", "BAD_REQUEST")
 		return

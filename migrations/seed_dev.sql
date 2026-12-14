@@ -133,6 +133,18 @@ INSERT INTO order_items (order_id, coffee_id, coffee_name, quantity, unit_price_
     ('d0000000-0000-0000-0000-0000000000c7', 'c1a2b3c4-0005-0005-0005-000000000005', 'Antioquia Dark Roast Blend', 1, 4800000)
 ON CONFLICT DO NOTHING;
 
+-- Canales de pago demo (badge en /admin): las órdenes pagadas/exitosas vía
+-- Wompi; la pendiente y la cancelada vía canal manual (WhatsApp).
+UPDATE orders SET payment_channel = 'wompi'
+WHERE id IN (
+    'd0000000-0000-0000-0000-0000000000c2',
+    'd0000000-0000-0000-0000-0000000000c3',
+    'd0000000-0000-0000-0000-0000000000c4',
+    'd0000000-0000-0000-0000-0000000000c5',
+    'd0000000-0000-0000-0000-0000000000c7'
+);
+-- c1 (pending) y c6 (cancelled) quedan con el default 'manual_whatsapp'.
+
 COMMIT;
 
 -- Resumen
