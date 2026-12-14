@@ -20,6 +20,23 @@ const (
 	PaymentStatusFailed  PaymentStatus = "failed"
 )
 
+// PaymentChannel differentiates how an order is expected to be paid
+// (PRODUCTION_PLAN Fase 5): online via Wompi, or coordinated manually
+// with the roaster over WhatsApp (admin marks it paid). The sweeper uses
+// a longer TTL for the manual channel.
+type PaymentChannel string
+
+const (
+	PaymentChannelWompi   PaymentChannel = "wompi"
+	PaymentChannelManual  PaymentChannel = "manual_whatsapp"
+	PaymentChannelDefault PaymentChannel = PaymentChannelManual
+)
+
+// ValidPaymentChannel reports whether ch is one of the known channels.
+func ValidPaymentChannel(ch PaymentChannel) bool {
+	return ch == PaymentChannelWompi || ch == PaymentChannelManual
+}
+
 // IsTerminal reports whether the payment reached a final outcome.
 func (s PaymentStatus) IsTerminal() bool {
 	return s == PaymentStatusPaid || s == PaymentStatusFailed
@@ -39,24 +56,25 @@ func (s OrderStatus) IsCancellable() bool {
 }
 
 type Order struct {
-	ID                   string        `json:"id"`
-	UserID               string        `json:"user_id"`
-	Items                []OrderItem   `json:"items"`
-	ShippingStreet       string        `json:"shipping_street"`
-	ShippingCity         string        `json:"shipping_city"`
-	ShippingDept         string        `json:"shipping_department"`
-	ShippingCountry      string        `json:"shipping_country"`
-	TotalCents           int           `json:"total_cents"`
-	Currency             string        `json:"currency"`
-	Status               OrderStatus   `json:"status"`
-	TrackingNumber       *string       `json:"tracking_number,omitempty"`
-	PaymentStatus        PaymentStatus `json:"payment_status"`
-	PaymentProvider      *string       `json:"payment_provider,omitempty"`
-	PaymentReference     *string       `json:"payment_reference,omitempty"`
-	PaymentTransactionID *string       `json:"payment_transaction_id,omitempty"`
-	PaidAt               *time.Time    `json:"paid_at,omitempty"`
-	CreatedAt            time.Time     `json:"created_at"`
-	UpdatedAt            time.Time     `json:"updated_at"`
+	ID                   string         `json:"id"`
+	UserID               string         `json:"user_id"`
+	Items                []OrderItem    `json:"items"`
+	ShippingStreet       string         `json:"shipping_street"`
+	ShippingCity         string         `json:"shipping_city"`
+	ShippingDept         string         `json:"shipping_department"`
+	ShippingCountry      string         `json:"shipping_country"`
+	TotalCents           int            `json:"total_cents"`
+	Currency             string         `json:"currency"`
+	Status               OrderStatus    `json:"status"`
+	TrackingNumber       *string        `json:"tracking_number,omitempty"`
+	PaymentStatus        PaymentStatus  `json:"payment_status"`
+	PaymentChannel       PaymentChannel `json:"payment_channel"`
+	PaymentProvider      *string        `json:"payment_provider,omitempty"`
+	PaymentReference     *string        `json:"payment_reference,omitempty"`
+	PaymentTransactionID *string        `json:"payment_transaction_id,omitempty"`
+	PaidAt               *time.Time     `json:"paid_at,omitempty"`
+	CreatedAt            time.Time      `json:"created_at"`
+	UpdatedAt            time.Time      `json:"updated_at"`
 }
 
 type OrderItem struct {
