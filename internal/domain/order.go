@@ -1,6 +1,9 @@
 package domain
 
-import "time"
+import (
+	"math"
+	"time"
+)
 
 type OrderStatus string
 
@@ -64,6 +67,9 @@ type Order struct {
 	ShippingDept         string         `json:"shipping_department"`
 	ShippingCountry      string         `json:"shipping_country"`
 	TotalCents           int            `json:"total_cents"`
+	// GatewayFeeCents es el recargo de pasarela incluido en TotalCents cuando
+	// la orden se paga por wompi (0 en canal manual e histórico). See GatewayFee.
+	GatewayFeeCents      int            `json:"gateway_fee_cents"`
 	Currency             string         `json:"currency"`
 	Status               OrderStatus    `json:"status"`
 	TrackingNumber       *string        `json:"tracking_number,omitempty"`
@@ -84,6 +90,28 @@ type OrderItem struct {
 	Quantity       int    `json:"quantity"`
 	UnitPriceCents int    `json:"unit_price_cents"`
 	SubtotalCents  int    `json:"subtotal_cents"`
+}
+
+// GatewayFee calcula el recargo de pasarela para que el comercio netee el
+// subtotal cuando el cliente paga por wompi. Wompi cobra su comisión (plan
+// Avanzado: 2,65% + $700 + IVA sobre la comisión ≈ 3,1535% + $833) sobre el
+// MONTO TOTAL cobrado, incluido el propio recargo; por eso el gross-up es:
+//
+//	gross = ceil((subtotal + fixed) / (1 - pct/100));  fee = gross - subtotal
+//
+// `pct` va en porcentaje (3.1535), `fixed` y `subtotal` en centavos COP.
+// Con pct=0 el recargo es 0 (canal manual / config apagada).
+func GatewayFee(subtotalCents int, pct float64, fixedCents int) int {
+	if subtotalCents <= 0 || pct <= 0 || pct >= 100 {
+		return 0
+	}
+	denominator := 1 - pct/100
+	gross := int(math.Ceil(float64(subtotalCents+fixedCents) / denominator))
+	fee := gross - subtotalCents
+	if fee < 0 {
+		return 0
+	}
+	return fee
 }
 
 // PaymentPatch carries optional updates for an order's payment lifecycle.
