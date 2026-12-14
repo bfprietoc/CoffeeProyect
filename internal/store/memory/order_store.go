@@ -50,6 +50,9 @@ func (s *OrderStore) Create(order domain.Order) (domain.Order, error) {
 	if order.PaymentStatus == "" {
 		order.PaymentStatus = domain.PaymentStatusPending
 	}
+	if order.PaymentChannel == "" {
+		order.PaymentChannel = domain.PaymentChannelDefault
+	}
 	for i := range order.Items {
 		order.Items[i].ID = nextItemID()
 		order.Items[i].SubtotalCents = order.Items[i].Quantity * order.Items[i].UnitPriceCents

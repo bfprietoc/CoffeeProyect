@@ -93,7 +93,9 @@ func (s *CheckoutService) Validate(userID string) (ValidationResult, error) {
 }
 
 // PlaceOrder validates stock, creates the order atomically, and clears the cart.
-func (s *CheckoutService) PlaceOrder(userID, addressID string) (domain.Order, error) {
+// channel selects how the order will be paid (wompi | manual_whatsapp); an
+// empty channel falls back to the manual one (longer sweeper TTL).
+func (s *CheckoutService) PlaceOrder(userID, addressID string, channel domain.PaymentChannel) (domain.Order, error) {
 	items, err := s.cartStore.GetItems(userID)
 	if err != nil {
 		return domain.Order{}, err
@@ -137,6 +139,10 @@ func (s *CheckoutService) PlaceOrder(userID, addressID string) (domain.Order, er
 		Currency:        "COP",
 		Status:          domain.OrderStatusConfirmed,
 	}
+	if channel == "" {
+		channel = domain.PaymentChannelDefault
+	}
+	order.PaymentChannel = channel
 
 	created, err := s.orderStore.Create(order)
 	if err != nil {
