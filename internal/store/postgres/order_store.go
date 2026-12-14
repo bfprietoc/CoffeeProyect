@@ -56,13 +56,13 @@ func (s *OrderStore) Create(order domain.Order) (domain.Order, error) {
 	err = tx.QueryRow(`
 		INSERT INTO orders
 		    (user_id, shipping_street, shipping_city, shipping_department, shipping_country,
-		     total_cents, currency, status, payment_channel)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,'confirmed',$8)
+		     total_cents, currency, status, payment_channel, gateway_fee_cents)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,'confirmed',$8,$9)
 		RETURNING id, created_at, updated_at`,
 		order.UserID, order.ShippingStreet, order.ShippingCity,
 		order.ShippingDept, order.ShippingCountry,
 		order.TotalCents, order.Currency,
-		string(channel),
+		string(channel), order.GatewayFeeCents,
 	).Scan(&order.ID, &order.CreatedAt, &order.UpdatedAt)
 	if err != nil {
 		return domain.Order{}, fmt.Errorf("insert order: %w", err)
@@ -288,12 +288,12 @@ func (s *OrderStore) UpdateStatus(id string, status domain.OrderStatus, tracking
 		WHERE id = $3
 		RETURNING id, user_id, status, tracking_number, total_cents, currency,
 		          payment_status, payment_channel, payment_provider, payment_reference,
-		          payment_transaction_id, paid_at, created_at, updated_at`,
+		          payment_transaction_id, paid_at, created_at, updated_at, gateway_fee_cents`,
 		string(status), trackingNumber, id,
 	).Scan(&o.ID, &o.UserID, &o.Status, &o.TrackingNumber, &o.TotalCents, &o.Currency,
 		&o.PaymentStatus, &o.PaymentChannel, &o.PaymentProvider, &o.PaymentReference,
 		&o.PaymentTransactionID, &o.PaidAt,
-		&o.CreatedAt, &o.UpdatedAt)
+		&o.CreatedAt, &o.UpdatedAt, &o.GatewayFeeCents)
 
 	if errors.Is(err, sql.ErrNoRows) {
 		return domain.Order{}, domain.ErrNotFound
@@ -325,7 +325,7 @@ func (s *OrderStore) scanOrders(whereClause string, args ...any) ([]domain.Order
 		       o.shipping_street, o.shipping_city, o.shipping_department, o.shipping_country,
 		       o.total_cents, o.currency, o.status, o.tracking_number,
 		       o.payment_status, o.payment_channel, o.payment_provider, o.payment_reference,
-		       o.payment_transaction_id, o.paid_at,
+		       o.payment_transaction_id, o.paid_at, o.gateway_fee_cents,
 		       o.created_at, o.updated_at
 		FROM orders o %s`, whereClause)
 
@@ -343,7 +343,7 @@ func (s *OrderStore) scanOrders(whereClause string, args ...any) ([]domain.Order
 			&o.ShippingStreet, &o.ShippingCity, &o.ShippingDept, &o.ShippingCountry,
 			&o.TotalCents, &o.Currency, &o.Status, &o.TrackingNumber,
 			&o.PaymentStatus, &o.PaymentChannel, &o.PaymentProvider, &o.PaymentReference,
-			&o.PaymentTransactionID, &o.PaidAt,
+			&o.PaymentTransactionID, &o.PaidAt, &o.GatewayFeeCents,
 			&o.CreatedAt, &o.UpdatedAt,
 		); err != nil {
 			return nil, err
