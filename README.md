@@ -85,6 +85,25 @@ make seed
 
 Inserta 5 cafés colombianos con IDs fijos. Es idempotente: correrlo dos veces no duplica datos.
 
+### 5b. Datos de demo (opcional) — usuarios, direcciones y órdenes en todos los estados
+
+```bash
+docker compose exec -T postgres psql -U coffee -d coffeedb < migrations/seed_dev.sql
+```
+
+Crea 3 usuarios demo (password `demo1234`, emails `@demo.local`), sus direcciones
+y 7 órdenes cubriendo todas las combinaciones de estado/pago (`confirmed+pending`,
+`confirmed+paid`, `processing+paid`, `shipped+paid`, `delivered+paid`,
+`cancelled`, `confirmed+failed`) — útil para ejercitar `/admin`, el sweeper y
+las pantallas de órdenes en local. Idempotente; para limpiar:
+
+```bash
+docker compose exec -T postgres psql -U coffee -d coffeedb < migrations/seed_dev_cleanup.sql
+```
+
+> ⚠️ Solo para entornos locales. **Nunca correr contra producción** (wake-agent)
+> — esa DB tiene órdenes de clientes reales.
+
 ### 6. Levantar el servidor
 
 ```bash
