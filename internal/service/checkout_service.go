@@ -17,8 +17,11 @@ type ValidationItem struct {
 type ValidationResult struct {
 	Items       []ValidationItem `json:"items"`
 	TotalCents  int              `json:"total_cents"`
-	Currency    string           `json:"currency"`
-	CanCheckout bool             `json:"can_checkout"`
+	// GatewayFeeCents es la ESTIMACIÓN del recargo si el cliente paga por wompi
+	// (el valor final lo fija el backend al crear la orden).
+	GatewayFeeCents int    `json:"gateway_fee_cents"`
+	Currency        string `json:"currency"`
+	CanCheckout     bool   `json:"can_checkout"`
 }
 
 type CheckoutService struct {
@@ -28,6 +31,18 @@ type CheckoutService struct {
 	userStore   store.UserStore
 	publisher   event.Publisher // nil = no event publishing
 	coffeeSvc   *CoffeeService  // nil = no cache invalidation
+
+	// Recargo de pasarela (ver domain.GatewayFee). Zero values = sin recargo.
+	feePct   float64
+	feeFixed int
+}
+
+// WithGatewayFee fija el recargo de pasarela aplicado al canal wompi
+// (pct en porcentaje, fixed en centavos COP).
+func (s *CheckoutService) WithGatewayFee(pct float64, fixed int) *CheckoutService {
+	s.feePct = pct
+	s.feeFixed = fixed
+	return s
 }
 
 // WithCoffeeService enables catalog cache invalidation when stock changes.
@@ -89,6 +104,7 @@ func (s *CheckoutService) Validate(userID string) (ValidationResult, error) {
 		result.Items = append(result.Items, vi)
 	}
 	result.CanCheckout = canCheckout
+	result.GatewayFeeCents = domain.GatewayFee(result.TotalCents, s.feePct, s.feeFixed)
 	return result, nil
 }
 
@@ -135,7 +151,6 @@ func (s *CheckoutService) PlaceOrder(userID, addressID string, channel domain.Pa
 		ShippingCity:    addr.City,
 		ShippingDept:    addr.Department,
 		ShippingCountry: addr.Country,
-		TotalCents:      totalCents,
 		Currency:        "COP",
 		Status:          domain.OrderStatusConfirmed,
 	}
@@ -143,6 +158,13 @@ func (s *CheckoutService) PlaceOrder(userID, addressID string, channel domain.Pa
 		channel = domain.PaymentChannelDefault
 	}
 	order.PaymentChannel = channel
+
+	// Recargo de pasarela solo en canal wompi: el monto cobrado gross-up el
+	// costo de la comisión para que el neto sea el subtotal del catálogo.
+	if channel == domain.PaymentChannelWompi {
+		order.GatewayFeeCents = domain.GatewayFee(totalCents, s.feePct, s.feeFixed)
+	}
+	order.TotalCents = totalCents + order.GatewayFeeCents
 
 	created, err := s.orderStore.Create(order)
 	if err != nil {

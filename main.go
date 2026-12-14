@@ -71,6 +71,23 @@ func main() {
 		}
 	}
 
+	feePct := 3.1535
+	feeFixed := 833
+	if v := os.Getenv("GATEWAY_FEE_PCT"); v != "" {
+		if f, err := strconv.ParseFloat(v, 64); err == nil && f >= 0 && f < 100 {
+			feePct = f
+		} else {
+			log.Printf("WARNING: GATEWAY_FEE_PCT=%q invalid — using default 3.1535", v)
+		}
+	}
+	if v := os.Getenv("GATEWAY_FEE_FIXED_CENTS"); v != "" {
+		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
+			feeFixed = n
+		} else {
+			log.Printf("WARNING: GATEWAY_FEE_FIXED_CENTS=%q invalid — using default 833", v)
+		}
+	}
+
 	rc := buildRedisClient()
 	coffeeStore, userStore, guestCartStore, userCartStore, orderStore, stockStore, waitlistStore := buildStores(rc)
 
@@ -98,7 +115,7 @@ func main() {
 	userService := service.NewUserService(userStore, jwtSecret).WithPublisher(bus)
 	cartService := service.NewCartService(guestCartStore, userCartStore, coffeeStore)
 	checkoutService := service.NewCheckoutService(userCartStore, coffeeStore, orderStore, userStore).
-		WithPublisher(bus).WithCoffeeService(coffeeService)
+		WithPublisher(bus).WithCoffeeService(coffeeService).WithGatewayFee(feePct, feeFixed)
 	orderService := service.NewOrderService(orderStore).
 		WithPublisher(bus).WithCoffeeService(coffeeService)
 
