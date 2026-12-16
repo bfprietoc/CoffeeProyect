@@ -2,7 +2,9 @@ package routes
 
 import (
 	"coffeeproyect/internal/handler"
+	"coffeeproyect/internal/middleware"
 	"net/http"
+	"time"
 )
 
 type Deps struct {
@@ -29,10 +31,13 @@ func Register(
 	mux.HandleFunc("GET /health", d.Health.Health)
 	mux.HandleFunc("GET /coffees", d.Coffee.List)
 	mux.HandleFunc("GET /coffees/{id}", d.Coffee.GetByID)
-	mux.HandleFunc("POST /auth/register", d.Auth.Register)
-	mux.HandleFunc("POST /auth/login", d.Auth.Login)
+	// Auth: límite de intentos por IP en los endpoints de credenciales
+	// (brute-force); /auth/refresh exige un JWT válido y no se limita.
+	authRL := middleware.RateLimit(10, time.Minute)
+	mux.Handle("POST /auth/register", authRL(http.HandlerFunc(d.Auth.Register)))
+	mux.Handle("POST /auth/login", authRL(http.HandlerFunc(d.Auth.Login)))
 	mux.HandleFunc("POST /auth/refresh", d.Auth.Refresh)
-	mux.HandleFunc("POST /auth/google", d.Auth.GoogleLogin)
+	mux.Handle("POST /auth/google", authRL(http.HandlerFunc(d.Auth.GoogleLogin)))
 
 	// carrito — funciona para invitados (X-Session-ID) y usuarios (JWT)
 	// optionalAuth inyecta userID en context si hay token válido, sin bloquear si no lo hay
