@@ -23,7 +23,7 @@ func TestCheckout_wompiChannelAddsGatewayFee(t *testing.T) {
 		Quantity: 1, UnitPriceCents: subtotal,
 	})
 
-	order, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelWompi)
+	order, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelWompi, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -53,7 +53,7 @@ func TestCheckout_manualChannelNoFee(t *testing.T) {
 		Quantity: 1, UnitPriceCents: subtotal,
 	})
 
-	order, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelManual)
+	order, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelManual, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -86,7 +86,7 @@ func TestCheckout_validationEstimatesWompiFee(t *testing.T) {
 		t.Fatalf("expected validation fee estimate > 0, got %d", val.GatewayFeeCents)
 	}
 
-	order, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelWompi)
+	order, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelWompi, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
