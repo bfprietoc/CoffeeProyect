@@ -42,6 +42,7 @@ func (h *CheckoutHandler) PlaceOrder(w http.ResponseWriter, r *http.Request) {
 	var req struct {
 		AddressID      string `json:"address_id"`
 		PaymentChannel string `json:"payment_channel"`
+		GrindNote      string `json:"grind_note"`
 	}
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.AddressID == "" {
 		writeError(w, http.StatusBadRequest, "address_id is required", "BAD_REQUEST")
@@ -58,7 +59,11 @@ func (h *CheckoutHandler) PlaceOrder(w http.ResponseWriter, r *http.Request) {
 		channel = ch
 	}
 
-	order, err := h.svc.PlaceOrder(userID, req.AddressID, channel)
+	order, err := h.svc.PlaceOrder(userID, req.AddressID, channel, req.GrindNote)
+	if errors.Is(err, domain.ErrGrindNoteTooLong) {
+		writeError(w, http.StatusBadRequest, "grind_note exceeds 200 characters", "BAD_REQUEST")
+		return
+	}
 	if errors.Is(err, domain.ErrCartEmpty) {
 		writeError(w, http.StatusUnprocessableEntity, "cart is empty", "BAD_REQUEST")
 		return

@@ -60,7 +60,7 @@ func TestCheckout_success(t *testing.T) {
 		Quantity: 2, UnitPriceCents: 8500000,
 	})
 
-	order, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelManual)
+	order, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelManual, "")
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
@@ -86,7 +86,7 @@ func TestCheckout_emptyCart(t *testing.T) {
 	userID := resolveUserID(userStore)
 	addressID := resolveFirstAddress(userStore, userID)
 
-	_, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelManual)
+	_, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelManual, "")
 	if !errors.Is(err, domain.ErrCartEmpty) {
 		t.Errorf("expected ErrCartEmpty, got %v", err)
 	}
@@ -102,7 +102,7 @@ func TestCheckout_insufficientStock(t *testing.T) {
 		Quantity: 1, UnitPriceCents: 4800000,
 	})
 
-	_, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelManual)
+	_, err := svc.PlaceOrder(userID, addressID, domain.PaymentChannelManual, "")
 	if !errors.Is(err, domain.ErrInsufficientStock) {
 		t.Errorf("expected ErrInsufficientStock, got %v", err)
 	}
@@ -116,7 +116,7 @@ func TestCheckout_addressNotFound(t *testing.T) {
 		CoffeeID: availCoffeeID, Quantity: 1, UnitPriceCents: 8500000,
 	})
 
-	_, err := svc.PlaceOrder(userID, "non-existent-address", domain.PaymentChannelManual)
+	_, err := svc.PlaceOrder(userID, "non-existent-address", domain.PaymentChannelManual, "")
 	if !errors.Is(err, domain.ErrNotFound) {
 		t.Errorf("expected ErrNotFound for missing address, got %v", err)
 	}
