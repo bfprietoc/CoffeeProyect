@@ -7,7 +7,7 @@ require (
 	github.com/golang-migrate/migrate/v4 v4.17.1
 	github.com/lib/pq v1.12.3
 	github.com/redis/go-redis/v9 v9.7.3
-	golang.org/x/crypto v0.21.0
+	golang.org/x/crypto v0.52.0
 )
 
 require (
