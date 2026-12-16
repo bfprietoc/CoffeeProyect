@@ -5,7 +5,7 @@
 # PORT, DATABASE_URL, REDIS_URL, JWT_SECRET, ADMIN_API_KEY.
 # El backend auto-migra la DB al arrancar (db.RunMigrations en main.go).
 
-FROM golang:1.25-alpine AS build
+FROM golang:1.26-alpine AS build
 WORKDIR /src
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod go mod download
