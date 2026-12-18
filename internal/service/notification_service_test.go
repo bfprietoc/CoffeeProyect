@@ -149,7 +149,7 @@ func TestNotificationService_OrderCreated_viaCheckoutService(t *testing.T) {
 
 	checkoutSvc := NewCheckoutService(cartStore, coffeeStore, orderStore, userStore).
 		WithPublisher(bus)
-	if _, err := checkoutSvc.PlaceOrder(user.ID, addr.ID, domain.PaymentChannelManual); err != nil {
+	if _, err := checkoutSvc.PlaceOrder(user.ID, addr.ID, domain.PaymentChannelManual, ""); err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
 	if len(mailer.sent) != 1 || mailer.sent[0] != user.Email {

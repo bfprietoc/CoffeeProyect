@@ -70,6 +70,10 @@ type Order struct {
 	// GatewayFeeCents es el recargo de pasarela incluido en TotalCents cuando
 	// la orden se paga por wompi (0 en canal manual e histórico). See GatewayFee.
 	GatewayFeeCents      int            `json:"gateway_fee_cents"`
+	// GrindNote es la nota de molienda que el cliente dejó en el checkout
+	// (texto compuesto, p. ej. "Molido (gruesa) — prensa francesa"). NULL en
+	// órdenes históricas o cuando el cliente no la dejó.
+	GrindNote            *string        `json:"grind_note,omitempty"`
 	Currency             string         `json:"currency"`
 	Status               OrderStatus    `json:"status"`
 	TrackingNumber       *string        `json:"tracking_number,omitempty"`

@@ -4,6 +4,8 @@ import (
 	"coffeeproyect/internal/domain"
 	"coffeeproyect/internal/event"
 	"coffeeproyect/internal/store"
+	"strings"
+	"unicode/utf8"
 )
 
 type ValidationItem struct {
@@ -111,7 +113,10 @@ func (s *CheckoutService) Validate(userID string) (ValidationResult, error) {
 // PlaceOrder validates stock, creates the order atomically, and clears the cart.
 // channel selects how the order will be paid (wompi | manual_whatsapp); an
 // empty channel falls back to the manual one (longer sweeper TTL).
-func (s *CheckoutService) PlaceOrder(userID, addressID string, channel domain.PaymentChannel) (domain.Order, error) {
+// PlaceOrder crea la orden. grindNote es texto libre opcional del checkout
+// (molienda): se sanitiza (colapsa saltos de línea y espacios) y se rechaza
+// si supera 200 runas; vacío queda NULL en la orden.
+func (s *CheckoutService) PlaceOrder(userID, addressID string, channel domain.PaymentChannel, grindNote string) (domain.Order, error) {
 	items, err := s.cartStore.GetItems(userID)
 	if err != nil {
 		return domain.Order{}, err
@@ -144,6 +149,13 @@ func (s *CheckoutService) PlaceOrder(userID, addressID string, channel domain.Pa
 		totalCents += ci.Quantity * coffee.PriceCents
 	}
 
+	// Sanitiza la nota de molienda: colapsa saltos de línea/espacios en uno
+	// solo y rechaza textos de más de 200 runas.
+	sanitized := strings.Join(strings.Fields(grindNote), " ")
+	if utf8.RuneCountInString(sanitized) > 200 {
+		return domain.Order{}, domain.ErrGrindNoteTooLong
+	}
+
 	order := domain.Order{
 		UserID:          userID,
 		Items:           orderItems,
@@ -158,6 +170,9 @@ func (s *CheckoutService) PlaceOrder(userID, addressID string, channel domain.Pa
 		channel = domain.PaymentChannelDefault
 	}
 	order.PaymentChannel = channel
+	if sanitized != "" {
+		order.GrindNote = &sanitized
+	}
 
 	// Recargo de pasarela solo en canal wompi: el monto cobrado gross-up el
 	// costo de la comisión para que el neto sea el subtotal del catálogo.
