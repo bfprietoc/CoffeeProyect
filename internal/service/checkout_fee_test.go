@@ -6,7 +6,7 @@ import (
 )
 
 const feePct = 3.1535
-const feeFixed = 833
+const feeFixed = 83300 // $833 = 700 + IVA 19%, en centavos
 
 // TestCheckout_wompiChannelAddsGatewayFee: el canal wompi gross-up el subtotal
 // con el recargo de pasarela; el manual no paga recargo.
@@ -38,6 +38,14 @@ func TestCheckout_wompiChannelAddsGatewayFee(t *testing.T) {
 	net := gross - (gross*feePct/100 + float64(feeFixed))
 	if diff := net - float64(subtotal); diff < -2 || diff > 2 {
 		t.Errorf("neto %f se sale de ±2 del subtotal %d", net, subtotal)
+	}
+	// ancla contra la fórmula REAL de Wompi (2,65% + $700 + IVA 19% sobre la
+	// comisión): evita que un fijo en unidades equivocadas (p. ej. 833 en vez
+	// de 83.300 centavos) pase desapercibido porque el gross-up es autosistente.
+	realCommission := gross*0.0265*1.19 + 70000*1.19
+	realNet := gross - realCommission
+	if diff := realNet - float64(subtotal); diff < -2 || diff > 2 {
+		t.Errorf("neto con fórmula real de Wompi %f se sale de ±2 del subtotal %d", realNet, subtotal)
 	}
 }
 
