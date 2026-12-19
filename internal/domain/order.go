@@ -98,7 +98,8 @@ type OrderItem struct {
 
 // GatewayFee calcula el recargo de pasarela para que el comercio netee el
 // subtotal cuando el cliente paga por wompi. Wompi cobra su comisión (plan
-// Avanzado: 2,65% + $700 + IVA sobre la comisión ≈ 3,1535% + $833) sobre el
+// Avanzado: 2,65% + $700 + IVA sobre la comisión ≈ 3,1535% + $833,
+// es decir 83.300 centavos de fijo) sobre el
 // MONTO TOTAL cobrado, incluido el propio recargo; por eso el gross-up es:
 //
 //	gross = ceil((subtotal + fixed) / (1 - pct/100));  fee = gross - subtotal

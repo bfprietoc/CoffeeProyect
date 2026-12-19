@@ -10,12 +10,12 @@ func TestGatewayFee(t *testing.T) {
 		fixed    int
 		want     int
 	}{
-		{"sin recargo (pct 0)", 100000, 0, 833, 0},
-		{"carrito vacío", 0, 3.1535, 833, 0},
-		{"pct inválido", 100000, 100, 833, 0},
-		{"lote Huila 55.000", 55000, 3.1535, 833, 2652},
-		{"venta 100.000", 100000, 3.1535, 833, 4117},
-		{"solo fija", 50000, 0, 833, 0},
+		{"sin recargo (pct 0)", 100000, 0, 83300, 0},
+		{"carrito vacío", 0, 3.1535, 83300, 0},
+		{"pct inválido", 100000, 100, 83300, 0},
+		{"lote Huila 55.000", 5500000, 3.1535, 83300, 265103},
+		{"venta 100.000", 10000000, 3.1535, 83300, 411631},
+		{"solo fija", 50000, 0, 83300, 0},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {

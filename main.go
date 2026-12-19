@@ -72,7 +72,8 @@ func main() {
 	}
 
 	feePct := 3.1535
-	feeFixed := 833
+	// $700 + IVA 19% = $833 => 83.300 centavos (no 833: ese bug cobraba $8,33)
+	feeFixed := 83300
 	if v := os.Getenv("GATEWAY_FEE_PCT"); v != "" {
 		if f, err := strconv.ParseFloat(v, 64); err == nil && f >= 0 && f < 100 {
 			feePct = f
@@ -84,7 +85,7 @@ func main() {
 		if n, err := strconv.Atoi(v); err == nil && n >= 0 {
 			feeFixed = n
 		} else {
-			log.Printf("WARNING: GATEWAY_FEE_FIXED_CENTS=%q invalid — using default 833", v)
+			log.Printf("WARNING: GATEWAY_FEE_FIXED_CENTS=%q invalid — using default 83300", v)
 		}
 	}
 
