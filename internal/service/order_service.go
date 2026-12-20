@@ -149,3 +149,8 @@ func (s *OrderService) MarkPaid(orderID string) (domain.Order, error) {
 	}
 	return updated, nil
 }
+
+// DeleteAdminOrder hard-deleta una orden (limpieza del panel admin).
+func (s *OrderService) DeleteAdminOrder(id string) error {
+	return s.orderStore.DeleteOrder(id)
+}

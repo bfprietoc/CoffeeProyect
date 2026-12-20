@@ -21,7 +21,7 @@ const selectCoffeeFields = `
 	SELECT
 		c.id, c.name, c.process, c.roast_level, c.tasting_notes,
 		c.description, c.bag_size_grams, c.price_cents, c.currency,
-		c.stock_bags, c.available,
+		c.stock_bags, c.available, c.archived,
 		COALESCE(f.id::text, ''),    COALESCE(f.name, ''),
 		COALESCE(f.country, ''),     COALESCE(f.region, ''),
 		COALESCE(p.id::text, ''),    COALESCE(p.name, '')
@@ -45,6 +45,11 @@ func (s *CoffeeStore) List(filters store.CoffeeFilters) ([]domain.Coffee, error)
 	query := selectCoffeeFields + ` WHERE 1=1`
 	args := make([]any, 0)
 	n := 1
+
+	// El catálogo público excluye archivados; solo el admin los pide.
+	if !filters.IncludeArchived {
+		query += ` AND c.archived = FALSE`
+	}
 
 	if filters.Available != nil {
 		query += fmt.Sprintf(" AND c.available = $%d", n)
@@ -227,7 +232,7 @@ func scanCoffee(s scanner) (domain.Coffee, error) {
 	err := s.Scan(
 		&c.ID, &c.Name, &c.Process, &c.RoastLevel, &tastingNotesRaw,
 		&c.Description, &c.BagSizeGrams, &c.PriceCents, &c.Currency,
-		&c.StockBags, &c.Available,
+		&c.StockBags, &c.Available, &c.Archived,
 		&c.Farm.ID, &c.Farm.Name, &c.Farm.Country, &c.Farm.Region,
 		&c.Producer.ID, &c.Producer.Name,
 	)
@@ -240,4 +245,19 @@ func scanCoffee(s scanner) (domain.Coffee, error) {
 	}
 
 	return c, nil
+}
+
+// SetArchived marca/desmarca el café como archivado (oculto del frente).
+func (s *CoffeeStore) SetArchived(id string, archived bool) (domain.Coffee, error) {
+	res, err := s.db.Exec(`UPDATE coffees SET archived=$2 WHERE id=$1`, id, archived)
+	if err != nil {
+		if isInvalidUUID(err) {
+			return domain.Coffee{}, domain.ErrNotFound
+		}
+		return domain.Coffee{}, fmt.Errorf("set archived: %w", err)
+	}
+	if n, _ := res.RowsAffected(); n == 0 {
+		return domain.Coffee{}, domain.ErrNotFound
+	}
+	return s.GetByID(id)
 }

@@ -461,3 +461,23 @@ func (s *OrderStore) UpdatePayment(id string, patch domain.PaymentPatch) (domain
 	// Reuse scanOrder so the returned order carries shipping + items too.
 	return s.GetByID(o.ID)
 }
+
+// DeleteOrder hard-deleta la orden (order_items cae por CASCADE). Limpieza
+// del panel admin; devuelve ErrNotFound si la orden no existe.
+func (s *OrderStore) DeleteOrder(id string) error {
+	res, err := s.db.Exec(`DELETE FROM orders WHERE id=$1`, id)
+	if err != nil {
+		if isInvalidUUID(err) {
+			return domain.ErrNotFound
+		}
+		return fmt.Errorf("delete order: %w", err)
+	}
+	n, rerr := res.RowsAffected()
+	if rerr != nil {
+		return fmt.Errorf("delete order rows: %w", rerr)
+	}
+	if n == 0 {
+		return domain.ErrNotFound
+	}
+	return nil
+}

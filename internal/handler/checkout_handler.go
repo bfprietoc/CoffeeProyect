@@ -72,6 +72,10 @@ func (h *CheckoutHandler) PlaceOrder(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusUnprocessableEntity, "one or more items are out of stock", "UNAVAILABLE")
 		return
 	}
+	if errors.Is(err, domain.ErrCoffeeArchived) {
+		writeError(w, http.StatusConflict, "one or more items are archived", "CONFLICT")
+		return
+	}
 	if errors.Is(err, domain.ErrNotFound) {
 		writeError(w, http.StatusNotFound, "address not found", "NOT_FOUND")
 		return

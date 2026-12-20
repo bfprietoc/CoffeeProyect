@@ -94,7 +94,7 @@ func (s *CheckoutService) Validate(userID string) (ValidationResult, error) {
 		}
 		if err == nil {
 			vi.StockBags = coffee.StockBags
-			vi.Available = coffee.Available && coffee.StockBags >= ci.Quantity
+			vi.Available = coffee.Available && coffee.StockBags >= ci.Quantity && !coffee.Archived
 			if vi.Available {
 				result.TotalCents += ci.Quantity * coffee.PriceCents
 			} else {
@@ -136,6 +136,9 @@ func (s *CheckoutService) PlaceOrder(userID, addressID string, channel domain.Pa
 		coffee, err := s.coffeeStore.GetByID(ci.CoffeeID)
 		if err != nil {
 			return domain.Order{}, err
+		}
+		if coffee.Archived {
+			return domain.Order{}, domain.ErrCoffeeArchived
 		}
 		if !coffee.Available || coffee.StockBags < ci.Quantity {
 			return domain.Order{}, domain.ErrInsufficientStock

@@ -29,6 +29,11 @@ func (h *CoffeeHandler) GetByID(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusNotFound, "coffee not found", "NOT_FOUND")
 		return
 	}
+	// Archivado = inexistente para el frente (su historial sigue intacto).
+	if coffee.Archived {
+		writeError(w, http.StatusNotFound, "coffee not found", "NOT_FOUND")
+		return
+	}
 	if err != nil {
 		writeInternalError(w, err)
 		return

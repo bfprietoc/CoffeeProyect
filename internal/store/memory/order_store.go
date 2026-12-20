@@ -221,3 +221,14 @@ func (s *OrderStore) UpdatePayment(id string, patch domain.PaymentPatch) (domain
 	s.orders[id] = o
 	return o, nil
 }
+
+// DeleteOrder hard-deleta la orden del mapa (limpieza del panel admin).
+func (s *OrderStore) DeleteOrder(id string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if _, ok := s.orders[id]; !ok {
+		return domain.ErrNotFound
+	}
+	delete(s.orders, id)
+	return nil
+}
