@@ -38,6 +38,10 @@ func (c *countingCoffeeStore) Delete(id string) error {
 	return c.inner.Delete(id)
 }
 
+func (c *countingCoffeeStore) SetArchived(id string, archived bool) (domain.Coffee, error) {
+	return c.inner.SetArchived(id, archived)
+}
+
 // hasOrdersStore simula un store que rechaza el borrado de cafés vendidos.
 type hasOrdersStore struct {
 	inner *memorystore.CoffeeStore
@@ -61,6 +65,10 @@ func (s *hasOrdersStore) Update(coffee domain.Coffee) (domain.Coffee, error) {
 
 func (s *hasOrdersStore) Delete(id string) error {
 	return domain.ErrCoffeeHasOrders
+}
+
+func (s *hasOrdersStore) SetArchived(id string, archived bool) (domain.Coffee, error) {
+	return s.inner.SetArchived(id, archived)
 }
 
 func TestCoffeeService_Delete_propagatesErrCoffeeHasOrders(t *testing.T) {

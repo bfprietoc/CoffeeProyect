@@ -12,6 +12,7 @@ var (
 	ErrGrindNoteTooLong    = errors.New("grind_note exceeds 200 characters")
 	ErrOrderNotCancellable = errors.New("order cannot be cancelled in its current status")
 	ErrCoffeeHasOrders     = errors.New("coffee has orders and cannot be deleted")
+	ErrCoffeeArchived      = errors.New("coffee is archived")
 )
 
 // ErrPaymentAlreadyPaid indicates the order was already paid (duplicate

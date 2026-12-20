@@ -46,6 +46,9 @@ func (s *CoffeeStore) List(filters store.CoffeeFilters) ([]domain.Coffee, error)
 
 	result := make([]domain.Coffee, 0)
 	for _, c := range all {
+		if !filters.IncludeArchived && c.Archived {
+			continue
+		}
 		if filters.Available != nil && c.Available != *filters.Available {
 			continue
 		}
@@ -204,4 +207,17 @@ func seedCoffees() []domain.Coffee {
 			Available:    false,
 		},
 	}
+}
+
+// SetArchived marca/desmarca el café como archivado (oculto del frente).
+func (s *CoffeeStore) SetArchived(id string, archived bool) (domain.Coffee, error) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	c, ok := s.coffees[id]
+	if !ok {
+		return domain.Coffee{}, domain.ErrNotFound
+	}
+	c.Archived = archived
+	s.coffees[id] = c
+	return c, nil
 }

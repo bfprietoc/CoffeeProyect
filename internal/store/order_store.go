@@ -37,4 +37,9 @@ type OrderStore interface {
 
 	// UpdatePayment replaces the payment fields of an order (see domain.PaymentPatch).
 	UpdatePayment(id string, patch domain.PaymentPatch) (domain.Order, error)
+
+	// DeleteOrder hard-deletes an order (order_items cascade). Herramienta de
+	// limpieza del panel admin para datos de prueba; no toca el stock ni el
+	// registro externo de la pasarela.
+	DeleteOrder(id string) error
 }

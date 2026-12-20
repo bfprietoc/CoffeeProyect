@@ -3,8 +3,10 @@ package handler
 import (
 	"coffeeproyect/internal/domain"
 	"coffeeproyect/internal/service"
+	"coffeeproyect/internal/store"
 	"encoding/json"
 	"errors"
+	"log"
 	"net/http"
 	"strconv"
 )
@@ -316,4 +318,60 @@ func (h *AdminHandler) UpdateOrderStatus(w http.ResponseWriter, r *http.Request)
 		return
 	}
 	writeJSON(w, http.StatusOK, order)
+}
+
+// GET /admin/coffees — catálogo completo (incluye archivados) para el panel.
+func (h *AdminHandler) ListCoffees(w http.ResponseWriter, r *http.Request) {
+	page, _ := strconv.Atoi(r.URL.Query().Get("page"))
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	coffees, err := h.coffeeSvc.List(store.CoffeeFilters{
+		IncludeArchived: true,
+		Page:            page,
+		Limit:           limit,
+	})
+	if err != nil {
+		writeInternalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, coffees)
+}
+
+// PATCH /admin/coffees/{id}/archive — archiva o desarchiva el café
+// (archivado desaparece del catálogo público pero conserva su historial).
+func (h *AdminHandler) ArchiveCoffee(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	var req struct {
+		Archived bool `json:"archived"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
+		writeError(w, http.StatusBadRequest, "invalid body", "BAD_REQUEST")
+		return
+	}
+	c, err := h.coffeeSvc.SetArchived(id, req.Archived)
+	if errors.Is(err, domain.ErrNotFound) {
+		writeError(w, http.StatusNotFound, "coffee not found", "NOT_FOUND")
+		return
+	}
+	if err != nil {
+		writeInternalError(w, err)
+		return
+	}
+	writeJSON(w, http.StatusOK, c)
+}
+
+// DELETE /admin/orders/{id} — hard-delete de una orden (order_items cae por
+// CASCADE). Herramienta de limpieza del panel para datos de prueba; el
+// registro externo de la pasarela no se toca.
+func (h *AdminHandler) DeleteOrder(w http.ResponseWriter, r *http.Request) {
+	id := r.PathValue("id")
+	if err := h.orderSvc.DeleteAdminOrder(id); err != nil {
+		if errors.Is(err, domain.ErrNotFound) {
+			writeError(w, http.StatusNotFound, "order not found", "NOT_FOUND")
+			return
+		}
+		writeInternalError(w, err)
+		return
+	}
+	log.Printf("ADMIN order deleted: %s", id)
+	w.WriteHeader(http.StatusNoContent)
 }

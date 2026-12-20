@@ -117,3 +117,13 @@ func (s *CoffeeService) List(filters store.CoffeeFilters) ([]domain.Coffee, erro
 	}
 	return coffees, nil
 }
+
+// SetArchived marca/desmarca el café como archivado e invalida su caché.
+func (s *CoffeeService) SetArchived(id string, archived bool) (domain.Coffee, error) {
+	c, err := s.store.SetArchived(id, archived)
+	if err != nil {
+		return domain.Coffee{}, err
+	}
+	s.InvalidateProduct(id)
+	return c, nil
+}

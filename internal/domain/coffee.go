@@ -26,4 +26,7 @@ type Coffee struct {
 	Currency     string   `json:"currency"`
 	Available    bool     `json:"available"`
 	StockBags    int      `json:"stock_bags"`
+	// Archived oculta el café del catálogo público sin borrar su historial
+	// de órdenes (el panel admin puede archivado y desarchivar).
+	Archived bool `json:"archived"`
 }
