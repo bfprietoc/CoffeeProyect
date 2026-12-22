@@ -74,6 +74,11 @@ type Order struct {
 	// (texto compuesto, p. ej. "Molido (gruesa) — prensa francesa"). NULL en
 	// órdenes históricas o cuando el cliente no la dejó.
 	GrindNote            *string        `json:"grind_note,omitempty"`
+	// Snapshot del comprador al momento de la orden (registro histórico:
+	// el usuario puede cambiar de correo o dejar de existir). NULL en
+	// órdenes anteriores a la migración 015.
+	CustomerName         *string        `json:"customer_name,omitempty"`
+	CustomerEmail        *string        `json:"customer_email,omitempty"`
 	Currency             string         `json:"currency"`
 	Status               OrderStatus    `json:"status"`
 	TrackingNumber       *string        `json:"tracking_number,omitempty"`
