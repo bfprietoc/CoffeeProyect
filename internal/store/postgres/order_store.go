@@ -56,13 +56,15 @@ func (s *OrderStore) Create(order domain.Order) (domain.Order, error) {
 	err = tx.QueryRow(`
 		INSERT INTO orders
 		    (user_id, shipping_street, shipping_city, shipping_department, shipping_country,
-		     total_cents, currency, status, payment_channel, gateway_fee_cents, grind_note)
-		VALUES ($1,$2,$3,$4,$5,$6,$7,'confirmed',$8,$9,$10)
+		     total_cents, currency, status, payment_channel, gateway_fee_cents, grind_note,
+		     customer_name, customer_email)
+		VALUES ($1,$2,$3,$4,$5,$6,$7,'confirmed',$8,$9,$10,$11,$12)
 		RETURNING id, created_at, updated_at`,
 		order.UserID, order.ShippingStreet, order.ShippingCity,
 		order.ShippingDept, order.ShippingCountry,
 		order.TotalCents, order.Currency,
 		string(channel), order.GatewayFeeCents, order.GrindNote,
+		order.CustomerName, order.CustomerEmail,
 	).Scan(&order.ID, &order.CreatedAt, &order.UpdatedAt)
 	if err != nil {
 		return domain.Order{}, fmt.Errorf("insert order: %w", err)
@@ -326,6 +328,7 @@ func (s *OrderStore) scanOrders(whereClause string, args ...any) ([]domain.Order
 		       o.total_cents, o.currency, o.status, o.tracking_number,
 		       o.payment_status, o.payment_channel, o.payment_provider, o.payment_reference,
 		       o.payment_transaction_id, o.paid_at, o.gateway_fee_cents, o.grind_note,
+		       o.customer_name, o.customer_email,
 		       o.created_at, o.updated_at
 		FROM orders o %s`, whereClause)
 
@@ -344,6 +347,7 @@ func (s *OrderStore) scanOrders(whereClause string, args ...any) ([]domain.Order
 			&o.TotalCents, &o.Currency, &o.Status, &o.TrackingNumber,
 			&o.PaymentStatus, &o.PaymentChannel, &o.PaymentProvider, &o.PaymentReference,
 			&o.PaymentTransactionID, &o.PaidAt, &o.GatewayFeeCents, &o.GrindNote,
+			&o.CustomerName, &o.CustomerEmail,
 			&o.CreatedAt, &o.UpdatedAt,
 		); err != nil {
 			return nil, err

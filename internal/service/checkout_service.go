@@ -177,6 +177,15 @@ func (s *CheckoutService) PlaceOrder(userID, addressID string, channel domain.Pa
 		order.GrindNote = &sanitized
 	}
 
+	// Snapshot del comprador: la orden guarda nombre y correo del momento
+	// (best-effort: si el usuario no se puede leer, la orden queda sin dato).
+	if s.userStore != nil {
+		if u, err := s.userStore.GetByID(userID); err == nil {
+			order.CustomerName = &u.Name
+			order.CustomerEmail = &u.Email
+		}
+	}
+
 	// Recargo de pasarela solo en canal wompi: el monto cobrado gross-up el
 	// costo de la comisión para que el neto sea el subtotal del catálogo.
 	if channel == domain.PaymentChannelWompi {
