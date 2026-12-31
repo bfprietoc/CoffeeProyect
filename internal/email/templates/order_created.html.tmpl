@@ -46,9 +46,11 @@
     </p>
     {{else}}
     <p style="margin:0 0 8px;font-size:14px;">Para pagar <strong>sin recargo de pasarela</strong> (transferencia, Nequi o Bre-B), escríbenos y te pasamos los datos. El pedido queda reservado por 24 h:</p>
+    {{if .SupportURL}}
     <p style="margin:0 0 16px;">
       <a href="{{.SupportURL}}" style="display:inline-block;background:#25d366;color:#ffffff;text-decoration:none;padding:10px 18px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Coordinar pago por WhatsApp</a>
     </p>
+    {{end}}
     {{end}}
   </div>
   <div style="padding:12px 20px;border-top:2px solid #221c18;font-size:11px;color:#6b625a;line-height:1.5;">

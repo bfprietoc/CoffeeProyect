@@ -3,6 +3,7 @@ package main
 import (
 	rediscache "coffeeproyect/internal/cache/redis"
 	"coffeeproyect/internal/db"
+	"coffeeproyect/internal/email"
 	"coffeeproyect/internal/event"
 	"coffeeproyect/internal/handler"
 	"coffeeproyect/internal/middleware"
@@ -115,10 +116,27 @@ func main() {
 	stockService := service.NewStockService(stockStore, coffeeService, bus)
 	userService := service.NewUserService(userStore, jwtSecret).WithPublisher(bus)
 	cartService := service.NewCartService(guestCartStore, userCartStore, coffeeStore)
+
+	// Correos transaccionales (EMAILS_PLAN): proveedor por EMAIL_PROVIDER,
+	// cola bufferizada best-effort. Sin configurar → off (noop).
+	mailSender, mailErr := email.SenderFromEnv()
+	if mailErr != nil {
+		log.Printf("email: %v — desactivados", mailErr)
+		mailSender = email.NoopSender{}
+	}
+	mailQueue := email.NewQueue(mailSender, 32)
+	siteURL := os.Getenv("SITE_URL")
+	if siteURL == "" {
+		siteURL = "https://beardtisan.com"
+	}
+	waNumber := os.Getenv("WHATSAPP_NUMBER")
+
 	checkoutService := service.NewCheckoutService(userCartStore, coffeeStore, orderStore, userStore).
-		WithPublisher(bus).WithCoffeeService(coffeeService).WithGatewayFee(feePct, feeFixed)
+		WithPublisher(bus).WithCoffeeService(coffeeService).WithGatewayFee(feePct, feeFixed).
+		WithMailer(mailQueue, siteURL, waNumber)
 	orderService := service.NewOrderService(orderStore).
-		WithPublisher(bus).WithCoffeeService(coffeeService)
+		WithPublisher(bus).WithCoffeeService(coffeeService).
+		WithMailer(mailQueue, waNumber)
 
 	// buildMailer returns *smtp.Sender which may be nil. Wrapping a typed nil in an
 	// interface produces a non-nil interface value, causing nil-pointer panics inside
@@ -127,7 +145,8 @@ func main() {
 	if raw := buildMailer(); raw != nil {
 		emailSender = raw
 	}
-	paymentService := service.NewPaymentService(orderStore, userStore, paymentCfg)
+	paymentService := service.NewPaymentService(orderStore, userStore, paymentCfg).
+		WithMailer(mailQueue, waNumber)
 	waitlistService := service.NewWaitlistService(waitlistStore, coffeeStore, emailSender, bus)
 	notificationService := service.NewNotificationService(emailSender, orderStore, userStore)
 

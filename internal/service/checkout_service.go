@@ -2,6 +2,7 @@ package service
 
 import (
 	"coffeeproyect/internal/domain"
+	"coffeeproyect/internal/email"
 	"coffeeproyect/internal/event"
 	"coffeeproyect/internal/store"
 	"strings"
@@ -37,10 +38,22 @@ type CheckoutService struct {
 	// Recargo de pasarela (ver domain.GatewayFee). Zero values = sin recargo.
 	feePct   float64
 	feeFixed int
+
+	// Correos transaccionales (EMAILS_PLAN): cola nil = desactivados.
+	mail    *email.Queue
+	siteURL string
+	waNumber string
 }
 
 // WithGatewayFee fija el recargo de pasarela aplicado al canal wompi
 // (pct en porcentaje, fixed en centavos COP).
+// WithMailer activa los correos transaccionales del pedido (creado/pagado/
+// entregado). queue nil = desactivado.
+func (s *CheckoutService) WithMailer(q *email.Queue, siteURL, waNumber string) *CheckoutService {
+	s.mail, s.siteURL, s.waNumber = q, siteURL, waNumber
+	return s
+}
+
 func (s *CheckoutService) WithGatewayFee(pct float64, fixed int) *CheckoutService {
 	s.feePct = pct
 	s.feeFixed = fixed
@@ -196,6 +209,13 @@ func (s *CheckoutService) PlaceOrder(userID, addressID string, channel domain.Pa
 	created, err := s.orderStore.Create(order)
 	if err != nil {
 		return domain.Order{}, err
+	}
+
+	// Correo de pedido recibido (best-effort: nunca falla el pedido).
+	if s.mail != nil {
+		if m, err := email.Created(created, s.siteURL, s.waNumber); err == nil {
+			s.mail.Send(m)
+		}
 	}
 
 	// invalidate catalog cache: stock changed for the ordered coffees
