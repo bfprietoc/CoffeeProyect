@@ -1,0 +1,16 @@
+Pago recibido — Beardtisan
+
+Hola {{.CustomerName}}, confirmamos el pago de tu pedido #{{.OrderID}} por {{.Total}}. Vamos a preparar tu café.
+
+{{range .Items}}  {{.Qty}}x {{.Name}}  {{.Line}}
+{{end}}
+Total pagado: {{.Total}}
+{{if .GrindNote}}
+Molienda: {{.GrindNote}}
+{{end}}
+Te avisaremos cuando el pedido quede entregado. Cualquier duda:
+  {{.SupportURL}}
+
+--
+Beardtisan — tostadores de café de especialidad, Bogotá.
+Este correo es transaccional: confirma tu pedido y no recibe promociones.

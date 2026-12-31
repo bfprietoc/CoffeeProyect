@@ -1,0 +1,20 @@
+¡Recibimos tu pedido! — Beardtisan
+
+Hola {{.CustomerName}}, gracias por tu compra. Tu pedido #{{.OrderID}} quedó registrado y pendiente de pago.
+
+{{range .Items}}  {{.Qty}}x {{.Name}}  {{.Line}}
+{{end}}
+Subtotal: {{.Subtotal}}
+{{if .Fee}}Recargo pasarela: {{.Fee}}
+{{end}}Total: {{.Total}}
+{{if .GrindNote}}
+Molienda: {{.GrindNote}}
+{{end}}
+{{if eq .Channel "wompi"}}Completa el pago seguro con tarjeta o PSE aquí:
+  {{.PaymentURL}}
+{{else}}Para pagar sin recargo de pasarela (transferencia, Nequi o Bre-B), escríbenos y te pasamos los datos. El pedido queda reservado por 24 h:
+  {{.SupportURL}}
+{{end}}
+--
+Beardtisan — tostadores de café de especialidad, Bogotá.
+Este correo es transaccional: confirma tu pedido y no recibe promociones.
