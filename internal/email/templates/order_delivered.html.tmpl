@@ -17,10 +17,12 @@
     {{if .Extra}}
     <p style="margin:0 0 16px;font-size:13px;color:#6b625a;">{{.Extra}}</p>
     {{end}}
+    {{if .SupportURL}}
     <p style="margin:0 0 16px;font-size:14px;line-height:1.6;">¿Alguna duda sobre el tueste, la molienda o la preparación? El tostador responde por WhatsApp:</p>
     <p style="margin:0 0 4px;">
       <a href="{{.SupportURL}}" style="display:inline-block;background:#25d366;color:#ffffff;text-decoration:none;padding:10px 18px;font-size:13px;font-weight:700;text-transform:uppercase;letter-spacing:0.08em;">Hablar con el tostador</a>
     </p>
+    {{end}}
   </div>
   <div style="padding:12px 20px;border-top:2px solid #221c18;font-size:11px;color:#6b625a;line-height:1.5;">
     Beardtisan — tostadores de café de especialidad, Bogotá. Este correo es transaccional: confirma tu pedido y no recibe promociones.

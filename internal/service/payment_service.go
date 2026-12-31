@@ -3,6 +3,7 @@ package service
 import (
 	"encoding/json"
 	"coffeeproyect/internal/domain"
+	"coffeeproyect/internal/email"
 	"coffeeproyect/internal/payment"
 	"coffeeproyect/internal/store"
 	"fmt"
@@ -22,10 +23,18 @@ type PaymentConfig struct {
 
 // PaymentService builds Web Checkout params and processes Wompi webhooks.
 type PaymentService struct {
-	orders store.OrderStore
-	users  store.UserStore
-	cfg    PaymentConfig
-	now    func() time.Time
+	orders   store.OrderStore
+	users    store.UserStore
+	cfg      PaymentConfig
+	now      func() time.Time
+	mail     *email.Queue // nil = correos desactivados
+	waNumber string
+}
+
+// WithMailer activa el comprobante de pago por webhook (canal wompi).
+func (s *PaymentService) WithMailer(q *email.Queue, waNumber string) *PaymentService {
+	s.mail, s.waNumber = q, waNumber
+	return s
 }
 
 func NewPaymentService(orders store.OrderStore, users store.UserStore, cfg PaymentConfig) *PaymentService {
@@ -193,6 +202,15 @@ func (s *PaymentService) HandleWebhook(rawBody []byte) error {
 	}
 	if err != nil {
 		return fmt.Errorf("apply webhook: %w", err)
+	}
+	// Comprobante de pago: solo en la transición hacia paid (la idempotencia
+	// de arriba evita duplicados cuando Wompi reintenta).
+	if status == "paid" && s.mail != nil {
+		if current, err := s.orders.GetByID(order.ID); err == nil {
+			if m, err := email.Paid(current, s.waNumber); err == nil {
+				s.mail.Send(m)
+			}
+		}
 	}
 	log.Printf("wompi webhook: order %s payment_status=%s (transaction %s)", order.ID, status, tx.ID)
 	return nil
